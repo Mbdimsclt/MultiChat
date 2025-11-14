@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多线程聊天室 - Web客户端</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .chat-container {
+            width: 400px;
+            height: 600px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            /* 重要：建立定位上下文 */
+        }
+
+        .chat-header {
+            background: #4a5568;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            position: absolute;
+            /* 绝对定位 */
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            /* 固定高度 */
+            z-index: 10;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 80px 20px 70px;
+            /* 上下留出头部和输入框的空间 */
+            overflow-y: auto;
+            background: #f7fafc;
+        }
+
+        .chat-input {
+            position: absolute;
+            /* 绝对定位 */
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 15px 20px;
+            border-top: 1px solid #e2e8f0;
+            background: white;
+            height: 70px;
+            /* 固定高度 */
+            z-index: 10;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            height: 40px;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            outline: none;
+            font-size: 14px;
+            height: 100%;
+        }
+
+        input:focus {
+            border-color: #4299e1;
+        }
+
+        button {
+            padding: 0 20px;
+            background: #4299e1;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+            height: 100%;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            background: #3182ce;
+        }
+
+        button:disabled {
+            background: #a0aec0;
+            cursor: not-allowed;
+        }
+
+        /* 消息样式 */
+        .message {
+            margin-bottom: 15px;
+            padding: 10px 15px;
+            border-radius: 10px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .message.own {
+            background: #4299e1;
+            color: white;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .message.other {
+            background: white;
+            border: 1px solid #e2e8f0;
+            color: #2d3748;
+        }
+
+        .message.system {
+            background: #fed7d7;
+            color: #c53030;
+            text-align: center;
+            font-style: italic;
+            max-width: 90%;
+            margin: 10px auto;
+        }
+
+        .message-sender {
+            font-weight: bold;
+            font-size: 12px;
+            color: #4a5568;
+            margin-bottom: 4px;
+        }
+
+        .message-content {
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message-time {
+            font-size: 10px;
+            color: #a0aec0;
+            text-align: right;
+            margin-top: 4px;
+        }
+
+        .message.own .message-time {
+            color: #bee3f8;
+        }
+
+        /* 登录界面样式 */
+        .login-container {
+            padding: 30px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            height: 100%;
+        }
+
+        .login-input {
+            width: 100%;
+            margin: 15px 0;
+            padding: 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .status {
+            position: absolute;
+            top: 60px;
+            /* 在头部下面 */
+            left: 0;
+            right: 0;
+            padding: 8px;
+            text-align: center;
+            font-size: 12px;
+            background: #f7fafc;
+            z-index: 5;
+        }
+
+        .status.connected {
+            color: #38a169;
+        }
+
+        .status.disconnected {
+            color: #e53e3e;
+        }
+
+        /* 隐藏滚动条但保持功能 */
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 3px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            多线程聊天室
+        </div>
+
+        <!-- 登录界面 -->
+        <div id="loginSection" class="login-container">
+            <h3>请输入您的昵称</h3>
+            <input type="text" id="nameInput" class="login-input" placeholder="输入昵称..." maxlength="50">
+            <button onclick="connect()">进入聊天室</button>
+        </div>
+
+        <!-- 聊天界面 -->
+        <div id="chatSection" style="display: none; height: 100%; flex-direction: column;">
+            <div class="status" id="status">连接中...</div>
+            <div class="chat-messages" id="messages"></div>
+            <div class="chat-input">
+                <div class="input-group">
+                    <input type="text" id="messageInput" placeholder="输入消息..." disabled>
+                    <button onclick="sendMessage()" id="sendButton" disabled>发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
